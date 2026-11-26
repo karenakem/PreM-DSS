@@ -26,6 +26,21 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+# Prevent visual fading during automatic dashboard refresh
+st.markdown("""
+<style>
+[data-testid="stPlotlyChart"],
+[data-testid="stPlotlyChart"] * {
+    transition: none !important;
+}
+
+[data-stale="true"] {
+    opacity: 1 !important;
+    transition: none !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 # ==================================================
 # VISUAL DESIGN — PreM-DSS
 # ==================================================
