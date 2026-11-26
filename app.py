@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 import sqlite3
 from pathlib import Path
@@ -24,6 +25,12 @@ st.set_page_config(
     page_icon="⚙️",
     layout="wide",
     initial_sidebar_state="expanded"
+)
+
+# Persistent Plotly component for live factory monitoring
+live_plotly_chart = components.declare_component(
+    "prem_dss_live_chart",
+    path=str(Path(__file__).resolve().parent / "live_chart")
 )
 
 # Prevent visual fading during automatic dashboard refresh
@@ -2460,10 +2467,10 @@ elif page == "Live Monitoring":
             )
             st.subheader("Machine Failure Probability Monitoring")
 
-            st.plotly_chart(
-                fig,
-                width="stretch",
-                key="factory_failure_probability_chart"
+            # Persistent chart rendering
+            live_plotly_chart(
+              figure=fig.to_json(),
+              key="factory_failure_probability_chart"
             )
 
             # ------------------------------------------
