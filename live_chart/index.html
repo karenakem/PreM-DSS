@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            overflow: hidden;
+            background: transparent;
+            font-family: Arial, sans-serif;
+        }
+
+        #live-chart {
+            width: 100%;
+            height: 450px;
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="live-chart"></div>
+
+<script>
+    const chart = document.getElementById("live-chart");
+
+    let initialized = false;
+    let updating = false;
+    let pendingFigure = null;
+
+    function sendMessage(type, payload = {}) {
+        window.parent.postMessage(
+            {
+                isStreamlitMessage: true,
+                type: type,
+                ...payload
+            },
+            "*"
+        );
+    }
+
+    function setFrameHeight(height) {
+        sendMessage("streamlit:setFrameHeight", {
+            height: height
+        });
+    }
+
+    async function updateChart(figure) {
+        pendingFigure = figure;
+
+        if (updating) {
+            return;
+        }
+
+        updating = true;
+
+        try {
+            while (pendingFigure !== null) {
+
+                const current = pendingFigure;
+                pendingFigure = null;
+
+                const data = current.data || [];
+                const layout = current.layout || {};
+
+                layout.autosize = true;
+                layout.height = 450;
+                layout.uirevision = "prem-dss-live-chart";
+
+                layout.transition = {
+                    duration: 0
+                };
+
+                const config = {
+                    responsive: true,
+                    displaylogo: false,
+                    scrollZoom: false
+                };
+
+                if (!initialized) {
+
+                    await Plotly.newPlot(
+                        chart,
+                        data,
+                        layout,
+                        config
+                    );
+
+                    initialized = true;
+
+                } else {
+
+                    await Plotly.react(
+                        chart,
+                        data,
+                        layout,
+                        config
+                    );
+
+                }
+            }
+
+        } catch (error) {
+            console.error("Chart update error:", error);
+
+        } finally {
+            updating = false;
+        }
+    }
+
+    window.addEventListener("message", function(event) {
+
+        if (event.source !== window.parent) {
+            return;
+        }
+
+        const message = event.data;
+
+        if (!message || message.type !== "streamlit:render") {
+            return;
+        }
+
+        const args = message.args || {};
+
+        if (args.figure) {
+
+            const figure =
+                typeof args.figure === "string"
+                    ? JSON.parse(args.figure)
+                    : args.figure;
+
+            updateChart(figure);
+        }
+    });
+
+    window.addEventListener("resize", function() {
+        if (initialized) {
+            Plotly.Plots.resize(chart);
+        }
+    });
+
+    sendMessage("streamlit:componentReady", {
+        apiVersion: 1
+    });
+
+    setFrameHeight(460);
+
+</script>
+
+</body>
+</html>
