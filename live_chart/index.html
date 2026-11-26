@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
 
-    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
 
     <style>
         html, body {
@@ -71,6 +71,26 @@
 
                 layout.autosize = true;
                 layout.height = 450;
+                layout.margin = {
+    l: 75,
+    r: 30,
+    t: 25,
+    b: 100
+};
+
+layout.xaxis = {
+    ...layout.xaxis,
+    automargin: true,
+    autorange: true,
+    tickformat: "d"
+};
+
+layout.yaxis = {
+    ...layout.yaxis,
+    automargin: true,
+    autorange: false,
+    range: [0, 100]
+};
                 layout.uirevision = "prem-dss-live-chart";
 
                 layout.transition = {
