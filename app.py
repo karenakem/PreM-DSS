@@ -665,14 +665,14 @@ st.sidebar.markdown(
 
 menu_options = {
     "Dashboard": "Dashboard",
-    "AI Failure Prediction": "AI Failure Prediction",
-    "Risk Monitor": "Risk Monitor",
-    "Live Monitoring": "Live Monitoring",
-    "Risk Factor Analysis": "Risk Factor Analysis",
-    "Validation & Limitations": "Validation & Limitations",
-    "Model Performance": "Model Performance",
-    "Machine Data": "Machine Data"
+    "Check a Reading": "Check a Reading",
+    "Machine Monitor — Simulation": "Simulated Control Room",
+    "Historical Analysis": "Historical Analysis",
+    "Model Results & Limitations": "Model Results & Limitations",
 }
+
+if st.session_state.get("main_navigation") not in menu_options:
+    st.session_state["main_navigation"] = "Dashboard"
 
 selected_menu = st.sidebar.radio(
     "Navigation",
@@ -689,8 +689,712 @@ st.sidebar.caption("AI4I Predictive Maintenance Project")
 # PAGE 1 — DASHBOARD
 # ==================================================
 
-if page == "Dashboard":
 
+# Detailed, plain-language help. Collapsed by default to keep the working screen compact.
+PAGE_GUIDES = {'dashboard': [('Start here — What is PreM-DSS, and what problem does it address?',
+                'PreM-DSS means **Predictive Maintenance Decision Support System**. The project '
+                'explores how operating readings can help a person identify conditions associated '
+                'with machine failure and decide what to inspect.\n'
+                '\n'
+                'Imagine a production machine turning a cutting tool. A worker wants to know '
+                'whether the operating conditions deserve attention. The application brings '
+                'together recorded examples, an AI prediction method, a monitoring demonstration, '
+                'and human review.\n'
+                '\n'
+                '**Maintenance** means checking, servicing, or repairing equipment. **Predictive '
+                'maintenance** uses condition information to guide attention. This prototype '
+                'estimates failure-related scores from operating conditions. It does not predict '
+                'an exact breakdown date, remaining working hours, or a guaranteed repair action.\n'
+                '\n'
+                'Use the menu in this order: **Dashboard** for the data overview; **Check a '
+                'Reading** for one prediction; **Machine Monitor — Simulation** for the '
+                'demonstration; **Historical Analysis** for recorded examples; **Model Results & '
+                'Limitations** to assess what the model gets right and wrong.'),
+               ('Understand the dashboard cards — Records, normal examples, failures, and failure '
+                'rate',
+                'The cards describe the **AI4I dataset stored in the database**. One row is one '
+                'operating example. A row count is not a count of separate physical machines.\n'
+                '\n'
+                '**Machine Records** is the total number of examples. **Normal Operations** counts '
+                'rows whose recorded Machine failure label is 0. **Machine Failures** counts rows '
+                'whose label is 1. These labels are dataset answers, not new predictions produced '
+                'by the dashboard.\n'
+                '\n'
+                '**Failure rate = failure-labelled records ÷ total records × 100.** For example, 4 '
+                'failures among 100 records gives 4%. This is an illustration of the calculation, '
+                'not a result being claimed for your current data.\n'
+                '\n'
+                'A low overall failure rate means there are many more normal than failure '
+                'examples. That matters when assessing the AI: a method that nearly always says '
+                '“normal” may have high accuracy while still missing failures. Read recall, '
+                'precision, and missed-failure counts on the results page too.'),
+               ('Read the charts — What each axis and bar means',
+                'In **Machine Failure Distribution**, the horizontal categories are normal and '
+                'failure; bar height is the number of records in each category. In **Failure Mode '
+                'Distribution**, categories are recorded failure-mode labels and height is how '
+                'often each flag occurs.\n'
+                '\n'
+                'The mode abbreviations mean: **TWF** tool wear failure, **HDF** heat dissipation '
+                'failure, **PWF** power failure, **OSF** overstrain failure, and **RNF** random '
+                'failure. Multiple mode flags can occur in one example. Do not add the bars and '
+                'assume the result must equal the number of distinct failure-labelled records; '
+                'examine the flags and overall label separately.\n'
+                '\n'
+                'For charts grouped by product or operating range, read the vertical label '
+                'carefully: **count** and **percentage** answer different questions. A count shows '
+                'how many examples; a rate shows the share within a group. A larger group can '
+                'contain more failure records without having a higher failure rate.\n'
+                '\n'
+                '**L, M, and H are product quality variants**. They are not machine identities and '
+                'not low, medium, and high warning levels.'),
+               ('Dataset, AI, and simulation — What is real in this project?',
+                'AI4I is a **synthetic dataset**: its values were generated to resemble aspects of '
+                'manufacturing conditions. “Historical” in this application means existing stored '
+                'examples, not verified live factory telemetry.\n'
+                '\n'
+                'The app uses six inputs: product type, air temperature, process temperature, '
+                'rotational speed, torque, and tool wear. **LightGBM** is the method that learns '
+                'patterns from examples. Here, 90% of the records are used for training and 10% '
+                'are reserved from fitting as test records.\n'
+                '\n'
+                'The control-room demonstration creates a separate sequence of readings in code. '
+                'The model checks them, but they are not original dataset rows or measurements '
+                'from connected equipment.\n'
+                '\n'
+                'The dashboard and workflow are application work. Dataset definitions and the '
+                'chosen AI method come from their respective sources. Do not call every '
+                'application feature a feature of the research paper, or claim an exact '
+                'reproduction of the paper without comparing its preprocessing, model settings, '
+                'and evaluation procedure.')],
+ 'prediction': [('What happens when I check a reading? — A plain-language walkthrough',
+                 'This page checks **one set of operating conditions**. Enter the six inputs and '
+                 'click **Analyze Machine**. The application sends these values to the trained '
+                 'LightGBM model, receives a score, and displays an interpretation.\n'
+                 '\n'
+                 'The dataset contains readings and answers: the recorded failure label is 0 or 1. '
+                 '**Training** means using examples to learn relationships between readings and '
+                 'those answers. A **trained model** is the resulting prediction system. It is not '
+                 'a separate physical machine or a person monitoring the factory.\n'
+                 '\n'
+                 'The current code trains on 90% of the dataset, using a reproducible split and '
+                 'class weighting to give failure examples greater emphasis. A submitted reading '
+                 'is processed using the same feature names and product-type encoding used for '
+                 'training.\n'
+                 '\n'
+                 'This page does not watch a sequence or learn a new model from your single entry. '
+                 'Changing a value lets you examine how the existing model responds. Record the '
+                 'full input values when showing an example in your presentation.'),
+                ('Understand all six inputs — Including K, °C, rpm, Nm, and minutes',
+                 '**Product type:** choose L, M, or H. These are product quality variants, not '
+                 'risk levels or different named machines.\n'
+                 '\n'
+                 '**Air temperature [K]:** the temperature around the process. **Process '
+                 'temperature [K]:** the temperature associated with the manufacturing process. '
+                 '**K means kelvin**, a temperature scale. Convert using **°C = K − 273.15**. For '
+                 'example, 300 K is 26.85°C. **°C means degrees Celsius**. Enter kelvin on this '
+                 'page; do not type 27 when the box expects about 300 K.\n'
+                 '\n'
+                 '**Rotational speed [rpm]:** revolutions per minute. At 1,500 rpm, a rotating '
+                 'part makes 1,500 complete turns in one minute.\n'
+                 '\n'
+                 '**Torque [Nm]:** turning force, measured in newton-metres. Greater torque means '
+                 'greater turning effort, although whether a value is concerning depends on the '
+                 'full operating situation.\n'
+                 '\n'
+                 '**Tool wear [min]:** accumulated tool-use time used as a wear indicator in this '
+                 'dataset. It is not remaining tool life, a countdown to failure, or the sampling '
+                 'interval. The app has no vibration or pressure input.'),
+                ('Interpret the output — Score, risk category, and warning threshold',
+                 "The failure score summarizes the model's response to your input combination. A "
+                 'higher score means the model associates those inputs more strongly with '
+                 'failure-labelled examples.\n'
+                 '\n'
+                 'Although some labels say “probability,” do not treat the value as a verified '
+                 'real-world breakdown chance. The model has not been established as a calibrated '
+                 'predictor for a connected factory machine. A score of 80% does not mean 80% '
+                 'physical damage, 80 minutes remaining, or failure within the next hour.\n'
+                 '\n'
+                 'The existing category bands are **LOW: below 20%**, **MODERATE: 20% to below '
+                 '40%**, **HIGH: 40% to below 70%**, and **CRITICAL: 70% and above**. Separately, '
+                 "the application's provisional single-record alert threshold is **60%**. "
+                 'Therefore, a record can be called HIGH while still being below the alert '
+                 'threshold.\n'
+                 '\n'
+                 'A recommendation is a prompt for review. It does not automatically stop '
+                 'equipment, contact an engineer, or prove that a particular part needs replacing. '
+                 'A low score can also be wrong.'),
+                ('One result case — What influenced the prediction?',
+                 "After a prediction, the explanation chart uses LightGBM's feature contributions "
+                 'to show which inputs pushed this particular model result upward or downward. The '
+                 'product-type contributions are combined for readability.\n'
+                 '\n'
+                 'A positive contribution pushes the model toward failure classification; a '
+                 "negative contribution pushes it away. These contributions are on the model's "
+                 '**raw score, or log-odds, scale**. They are not direct percentage-point changes, '
+                 'percentages of damage, or physical measurements. The baseline and contributions '
+                 'combine before conversion into the displayed probability-like score.\n'
+                 '\n'
+                 'A feature that influenced this prediction is not proven to have physically '
+                 'caused a failure. Similarly, global feature importance on the results page '
+                 'answers a different question from a contribution for this one input.\n'
+                 '\n'
+                 'For a simple demonstration: state the inputs, click Analyze Machine, read the '
+                 'score and warning, explain the strongest displayed influences, and finish with '
+                 'the human decision. Changing one input at a time is a useful sensitivity '
+                 'illustration, but it does not establish causation or validate all possible '
+                 'operating combinations.')],
+ 'control_room': [('What is running? — One fictional machine and a practice dashboard',
+                   '**Demo Machine A is fictional. No real motor, cutting tool, sensor, or '
+                   'production line is connected.** The code generates readings so you can '
+                   'practice the monitoring workflow.\n'
+                   '\n'
+                   'Your dataset is still used to train the LightGBM model. The new moving '
+                   'readings are generated separately, and the trained model checks them. In '
+                   "everyday terms: the AI studied the dataset's examples, then checks the new "
+                   'practice examples created by the simulator.\n'
+                   '\n'
+                   'Product type stays at M. A scripted 120-second cycle includes ordinary '
+                   'operation, a brief load spike, increasing load, sustained high load, and '
+                   'recovery. The sequence repeats so the demonstration can continue. This pattern '
+                   'was chosen for teaching; it is not a validated physical model of a real '
+                   'machine.\n'
+                   '\n'
+                   'There are no verified actual failures in this simulation. A warning is an '
+                   'alert-rule result, not proof of a breakdown. Use Historical Analysis to '
+                   'inspect original dataset failure labels.'),
+                  ('Read the four panels — Temperature, speed, AI score, and status',
+                   '**Temperature panel:** shows the generated process temperature. Its graph has '
+                   'simulated seconds horizontally and degrees Celsius vertically. °C measures '
+                   'temperature; 33°C means thirty-three degrees Celsius. The app converts the '
+                   'display value from kelvin but still supplies kelvin to the model.\n'
+                   '\n'
+                   '**Speed panel:** shows rotational speed. Its horizontal axis is simulated '
+                   'seconds and vertical axis is rpm, or complete turns per minute. A value of '
+                   '1,200 rpm means 1,200 turns in one minute. A rising or falling line simply '
+                   'means that displayed reading changes; direction alone does not establish a '
+                   'fault.\n'
+                   '\n'
+                   "**AI score gauge:** shows the model's individual-reading failure score from 0% "
+                   'to 100%. It is not machine health percentage or remaining useful life. The '
+                   'mark at 60% identifies the provisional warning threshold.\n'
+                   '\n'
+                   '**Status and action panel:** communicates what the rule and pending-review '
+                   'list currently require. Because the model uses temperature, speed, torque, '
+                   'tool wear, air temperature, and product type together, the visible temperature '
+                   'graph alone does not explain every score change. Additional inputs are '
+                   'available below.'),
+                  ('Use Start, Pause, Next reading, and playback speed',
+                   'Press **Start** to advance readings automatically. Press **Pause** to stop '
+                   'automatic advancement so you can inspect a point or submit a decision. While '
+                   'paused, **Next reading** advances by one simulated sample.\n'
+                   '\n'
+                   'The simulation assumes **one reading per simulated second**. At 1× playback it '
+                   'aims to advance at normal demonstration speed; 2× and 5× show the same '
+                   'sequence faster. Browser load may affect how smoothly the screen updates. This '
+                   'is an animation setting, not a recovered measurement interval from AI4I.\n'
+                   '\n'
+                   'The sensor plots show a moving window of the latest 60 simulated seconds. '
+                   'Early in the run, part of the axis is empty because those future readings have '
+                   'not been generated. Once the window fills, old points move off the left while '
+                   'new ones appear on the right. The displayed time keeps increasing when the '
+                   'scripted cycle repeats.\n'
+                   '\n'
+                   'Pending warnings belong to the current browser session. Reloading or opening a '
+                   'new session can reset this practice state. Submitted reviews are saved '
+                   'separately in the database.'),
+                  ('Understand the colours and three-reading rule — Including a worked example',
+                   '**Green MONITORING** means no new sustained warning has triggered and no '
+                   'warning is pending. It does not guarantee safety. **Orange WATCH** means an '
+                   'individual score is high but has not yet met the full rule, or that the '
+                   'current high condition has already been reviewed. **Red INSPECTION REQUESTED** '
+                   'means a triggered warning still needs review.\n'
+                   '\n'
+                   'The experimental rule requires **three consecutive individual scores at or '
+                   'above 60%**. For example, 70%, 75%, 80% triggers a warning on the third '
+                   'reading. A sequence of 90%, 10%, 15% does not. These numbers illustrate the '
+                   'rule; they are not measured results.\n'
+                   '\n'
+                   'The rule uses individual scores, not the moving average. Waiting can suppress '
+                   'a brief spike, but can also delay or miss a useful warning. A real machine may '
+                   'require immediate action for some conditions; this teaching rule is not a '
+                   'validated operating procedure.\n'
+                   '\n'
+                   'Once triggered, a warning remains pending even when the latest score drops. '
+                   'That prevents an unresolved task disappearing while a person is going to check '
+                   'the equipment.'),
+                  ('Record a decision and read the extra charts — What is saved?',
+                   'Pause playback, choose the pending warning, select a decision, enter a reason, '
+                   'and submit. **Inspect machine** records an intention to inspect; **Continue '
+                   'monitoring** records that choice; **Schedule maintenance** records a plan. '
+                   'None of these buttons physically repairs or stops a machine, calls anyone, or '
+                   'changes the generated readings.\n'
+                   '\n'
+                   '**False alarm suspected** is a human assessment, not verified ground truth. '
+                   'Confirming a false alarm requires evidence about what actually happened and a '
+                   'defined evaluation period. A falling score alone is insufficient.\n'
+                   '\n'
+                   'Submitted reviews store the warning identifier, simulated trigger time, '
+                   'trigger score, decision, note, and review timestamp in a separate SQLite '
+                   'table. The original AI4I operating records are not edited. Pending tasks are '
+                   'session-only; saved reviews can be inspected in the history expander. Local '
+                   'Streamlit Cloud storage may reset after redeployment.\n'
+                   '\n'
+                   'The extra score graph displays individual scores and an average of up to five '
+                   'readings. Orange vertical lines mark warning triggers, not actual failures. '
+                   'Smoothing can reduce jumps but can also hide or delay sharp changes; it does '
+                   'not improve accuracy merely by looking smoother.')],
+ 'historical_intro': [('Choose a tab — What belongs in Historical Analysis?',
+                       'This page groups analysis of your **stored AI4I operating examples**. It '
+                       'is separate from the fictional-machine demonstration.\n'
+                       '\n'
+                       '**Prediction Replay** displays dataset rows in order, their model scores, '
+                       'and recorded failure markers. It also contains a test-record warning '
+                       'evaluation. **Record Risk** provides filtering and individual-record '
+                       'inspection. **Risk Factors** shows group-level associations between '
+                       'operating ranges and recorded failures. **View Dataset** displays the '
+                       'source table.\n'
+                       '\n'
+                       'The tabs offer different views of the same project data. They do not '
+                       'represent different factories, different machine fleets, or independent '
+                       'datasets. Reading the same record in several tabs does not create '
+                       'additional evidence.\n'
+                       '\n'
+                       'The underlying table has no verified per-machine sampling timeline. '
+                       'Product IDs identify products, and record IDs identify rows. Neighbouring '
+                       'records must not automatically be treated as successive measurements of '
+                       'one machine.')],
+ 'historical_replay': [('What is being replayed, and what does playback speed mean?',
+                        'This replay reads operating examples from the complete AI4I table and '
+                        'calculates a LightGBM score for each row. It is a demonstration of '
+                        'navigating stored examples, not live sensor monitoring.\n'
+                        '\n'
+                        "The cards show the current record's product ID, type, temperatures, "
+                        'speed, torque, tool wear, and model score. The product ID is not a '
+                        'machine identifier. A change in readings between steps is a change '
+                        'between examples; it is not verified deterioration or recovery of the '
+                        'same physical equipment.\n'
+                        '\n'
+                        'Start, Pause, and Restart control the presentation. **Seconds per '
+                        'observation** controls how long the app waits before displaying another '
+                        'row. It does not tell you how frequently the original values were '
+                        'measured. Tool wear in minutes also does not supply that interval.\n'
+                        '\n'
+                        'The window view displays recent replayed records; Full Dataset displays '
+                        'all stored examples, including rows beyond the current playback point. '
+                        'The graph is not restricted to independent test records.'),
+                       ('Read every graph element — Axes, green and blue lines, red dots, and '
+                        'shading',
+                        '**Horizontal axis:** observation number in the replay. It is not clock '
+                        'time. **Vertical axis:** model failure score, displayed as a percentage.\n'
+                        '\n'
+                        'The **green line** shows the score for each record. The **blue line** '
+                        'averages the latest five record scores, using fewer at the beginning. It '
+                        "smooths values in row order, but is not evidence of one machine's trend "
+                        'because that sequence is not established.\n'
+                        '\n'
+                        '**Red dots** mark records whose dataset failure label is 1. Their height '
+                        "follows the model's score at that record. A failure marker can therefore "
+                        'appear low if the model missed it. The dots indicate recorded labels; '
+                        'they do not establish exact failure timestamps or advance warning.\n'
+                        '\n'
+                        'The **dashed orange line** marks the 60% single-record threshold. '
+                        '**Orange shading** marks where that immediate rule triggers. The blue '
+                        'average is displayed for comparison and does not control this shading. A '
+                        'score rising before a red dot in row order is not sufficient evidence '
+                        'that a breakdown was forecast in time.'),
+                       ('Compare warning rules and thresholds — What is actually evaluated?',
+                        'The replay cards compare a single-record warning with an experimental '
+                        'three-consecutive-record warning. Three adjacent rows are not verified '
+                        'repeated readings of one machine, so that comparison demonstrates a '
+                        'calculation rather than validating a temporal policy.\n'
+                        '\n'
+                        'The section **Warning Evaluation — Unseen Test Records** uses only '
+                        'records excluded from fitting the model. Its totals cover the entire test '
+                        'split, independent of the current graph position or playback window. It '
+                        'evaluates single-record classifications against failure labels at those '
+                        'same records; it does not evaluate engineer visits, warning lead time, or '
+                        'failures prevented.\n'
+                        '\n'
+                        '**Correct warnings** flag failure-labelled rows. **False warnings** flag '
+                        'normal-labelled rows. **Missed failure records** have label 1 but no '
+                        'warning. **Correct normal records** have label 0 and no warning.\n'
+                        '\n'
+                        'The trial slider changes the comparison table only. It does not change '
+                        "the graph's current 60% rule or the simulation rule. Selecting a "
+                        'preferred threshold after inspecting test results means the test data '
+                        'influenced the choice; use a separate untouched set for final '
+                        'evaluation.'),
+                       ('What should I do with a replay warning?',
+                        'A warning is a reason to review operating conditions, not an automatic '
+                        'instruction to replace a component. Read the current record, its score, '
+                        'relevant inputs, and the known limitations before deciding how to '
+                        'describe the result.\n'
+                        '\n'
+                        'The engineer-review form records a decision and explanatory note for the '
+                        'current replay record. Pause the replay so the target does not change '
+                        'while you submit. Saved decisions go to a separate database table and can '
+                        'be viewed in the log. They do not change the historical failure labels or '
+                        'verify that maintenance happened.\n'
+                        '\n'
+                        'The persistent pending-warning queue is implemented in **Machine Monitor '
+                        '— Simulation**. This historical form is a record-review tool; do not '
+                        'assume it supplies that same task queue.\n'
+                        '\n'
+                        'For your presentation, distinguish “the model correctly classified this '
+                        'stored failure example” from “the system warned before a real machine '
+                        'failed.” The second statement needs a verified machine timeline and a '
+                        'defined prediction horizon, which this replay does not provide.')],
+ 'risk_records': [('What is a risk record? — Overview and counts',
+                   'This tab scores the stored dataset examples and groups their model scores into '
+                   'risk categories. It helps you locate records for inspection; it is not a '
+                   'register of separately identified factory machines.\n'
+                   '\n'
+                   '**Records Monitored** counts operating examples. Risk-category totals count '
+                   'records within each score band. A maintenance-alert total counts rows crossing '
+                   "the application's threshold, not unique fault events, engineer visits, or "
+                   'physical machines needing repair.\n'
+                   '\n'
+                   'The categories are LOW below 20%, MODERATE from 20% to below 40%, HIGH from '
+                   '40% to below 70%, and CRITICAL from 70% upward. The single-record warning '
+                   'threshold is separately set to 60%. Consequently, some HIGH records trigger a '
+                   'warning and some do not.\n'
+                   '\n'
+                   'All records can be explored here, including training records. Good-looking '
+                   'scores or distributions in this tab must not be reported as independent model '
+                   'performance. Use Model Results & Limitations for test-split results.'),
+                  ('Use the distribution, filters, and individual-record inspection',
+                   'The risk-distribution chart has risk categories horizontally and the number of '
+                   'records vertically. A tall bar means more examples in that category, not more '
+                   'severe physical damage. A product-type comparison groups records by L, M, or '
+                   'H; those letters describe product variants.\n'
+                   '\n'
+                   'Use the risk filter to narrow the table to a band or to maintenance-alert '
+                   'records. A filtered table can be empty; that simply means no stored record '
+                   'matches the chosen condition. Sorting by model score helps locate high-scoring '
+                   'examples.\n'
+                   '\n'
+                   'In individual inspection, the selected entry is a dataset record even if an '
+                   'existing label says “machine.” Read the product ID and operating values as '
+                   'record attributes. Compare its predicted score with its recorded failure label '
+                   'where provided. A high score with label 0 is a false positive under the '
+                   'matching threshold; a low score with label 1 is a miss.\n'
+                   '\n'
+                   'Any action text is decision support. The screen does not establish the true '
+                   'cause of a fault or automatically perform maintenance.'),
+                  ('How should I use this tab in my presentation?',
+                   'Use this tab to show that the application can organize a large table into '
+                   'manageable examples. First show the full record count, then filter, select one '
+                   'example, and explain its readings and score in ordinary language.\n'
+                   '\n'
+                   'Keep three quantities separate: **failure rate** is the share of recorded '
+                   'failures within a group; **model score** is an output for an input example; '
+                   '**risk category** is a label assigned using chosen boundaries. None is the '
+                   'number of minutes before breakdown.\n'
+                   '\n'
+                   'Filtering does not change the trained model or add new sensor measurements. A '
+                   'large number of high-scoring rows also does not tell you how many distinct '
+                   'problems occurred, because row-to-machine and row-to-event links are not '
+                   'established.\n'
+                   '\n'
+                   'If you want to show a warning being reviewed after the current score falls, '
+                   'use the separate simulation page. If you want to discuss errors, open the '
+                   'validation examples in Model Results & Limitations.')],
+ 'risk_factors': [('What is a historical risk factor? — Association, not a diagnosis',
+                   'This tab groups recorded examples by tool wear, torque, rotational speed, and '
+                   'product type, then displays observed failure rates. It answers “Which groups '
+                   'in the stored data contain a larger share of failure-labelled examples?”\n'
+                   '\n'
+                   'A group association is not proof that changing that feature causes a fault. '
+                   'Features can be related to each other, and the synthetic dataset itself was '
+                   'generated using particular mechanisms. This tab is descriptive analysis, not a '
+                   'controlled experiment on real machines.\n'
+                   '\n'
+                   "These charts load the project's saved analysis CSV files. Their group "
+                   'definitions and source dataset must match the current database. If the '
+                   'database changes, regenerate and verify those saved analyses; do not assume a '
+                   'saved percentage has automatically updated.\n'
+                   '\n'
+                   'The displayed historical percentages are not individual LightGBM predictions, '
+                   'safe operating limits, manufacturer specifications, or validated maintenance '
+                   'triggers.'),
+                  ('How to read the four chart groups and their tables',
+                   'For **tool wear**, the horizontal groups are accumulated-use ranges in '
+                   'minutes. Tool wear is a proxy based on usage time, not remaining life. For '
+                   '**torque**, the groups are turning-force ranges in Nm. For **speed**, they are '
+                   'rpm ranges. For **product type**, the groups are L, M, and H quality '
+                   'variants.\n'
+                   '\n'
+                   'When the vertical axis is failure rate, its value is **failure-labelled '
+                   'records in the group ÷ total records in the group × 100**. For example, 5 '
+                   'failures among 50 group records is 10%, not 5%. That example explains the '
+                   'calculation only.\n'
+                   '\n'
+                   'Read the accompanying count columns as well as percentages. A high rate based '
+                   'on a small group is less stable than a rate calculated from many examples. Do '
+                   'not compare raw failure counts alone when groups have different sizes.\n'
+                   '\n'
+                   'An increasing line or taller bar across categories does not represent elapsed '
+                   'time. It compares groups; it does not track a named machine approaching '
+                   'failure.'),
+                  ('What conclusions can I explain, and what should I avoid claiming?',
+                   'A suitable conclusion is: “In this stored analysis, examples in this operating '
+                   'range have a higher observed failure rate, so that range is useful context for '
+                   'reviewing model warnings.” Name the range, rate, and group size when '
+                   'available.\n'
+                   '\n'
+                   'Avoid saying “every machine above this value will fail,” “this value is the '
+                   'physical cause,” or “maintenance at this value will prevent a stated '
+                   'percentage of failures.” Those conclusions require other evidence.\n'
+                   '\n'
+                   'The model evaluates combinations of inputs. A record can have an ordinary '
+                   'value for one feature but still receive a high model score because of the '
+                   'other features. Conversely, one unusual value does not automatically establish '
+                   'failure.\n'
+                   '\n'
+                   'Use the tab to provide context, then demonstrate an individual prediction on '
+                   "Check a Reading. Use validation results to discuss whether that model's "
+                   'warnings match recorded labels; descriptive charts alone do not measure '
+                   'prediction accuracy.')],
+ 'dataset': [('What does one row represent? — IDs, product type, and labels',
+              'One row is one synthetic operating example from AI4I. The complete source dataset '
+              'has 10,000 examples. This does not establish 10,000 physical machines or one '
+              'verified sequence from a single machine.\n'
+              '\n'
+              '**UDI** identifies the record. **Product ID** identifies a product using a type '
+              'letter and serial number. Neither supplies a verified persistent machine identity. '
+              '**Type** is L, M, or H, representing product quality variants.\n'
+              '\n'
+              '**Machine failure** is the target answer: 0 means the example is labelled without '
+              'overall failure; 1 means labelled failure. It is not a percentage. TWF, HDF, PWF, '
+              'OSF, and RNF are individual failure-mode flags. Inspect them separately; they are '
+              'not additional independent operating readings.\n'
+              '\n'
+              'The table has no explicit measurement timestamp or verified sampling interval. '
+              'Record order and accumulated tool wear do not recover those missing fields. Do not '
+              'rename UDI to machine ID or plot it as minutes.'),
+             ('Column dictionary — Understand the measurements and units',
+              '**Air temperature [K]** describes the surrounding air temperature. **Process '
+              'temperature [K]** describes the process temperature. K is kelvin; subtract 273.15 '
+              'to display Celsius. A Celsius conversion changes the unit, not the underlying '
+              'measurement.\n'
+              '\n'
+              '**Rotational speed [rpm]** is the number of complete turns per minute. **Torque '
+              '[Nm]** is turning effort in newton-metres. **Tool wear [min]** is the '
+              'accumulated-use indicator for the tool, measured in minutes. It is not a '
+              'time-to-failure target or a timestamp.\n'
+              '\n'
+              'The current LightGBM inputs are exactly those five numeric columns plus Type. UDI '
+              'and Product ID are identifiers; the overall failure label is the answer the model '
+              'learns to classify. Failure-mode flags are outcomes and are not included as '
+              'predictor inputs in this app.\n'
+              '\n'
+              'Including outcome flags as if they were sensor inputs would reveal information '
+              'about the answer and make evaluation misleading. The dataset contains no vibration '
+              'or pressure columns.'),
+             ('Use the filter and understand where the data goes',
+              'Choose All to display every source record, or L, M, or H to view one product-type '
+              'subset. The displayed “Showing … records” count is the size of that view. Filtering '
+              'does not delete or modify the database and does not retrain the model on the '
+              'visible subset.\n'
+              '\n'
+              'The operating table is loaded from the local SQLite database. SQLite is a '
+              'file-based database: the application queries the machine_data table to read rows '
+              'into memory. Separate tables store human review notes; those notes are not source '
+              'failure labels.\n'
+              '\n'
+              'Training uses the designated training split, while evaluation uses the held-out '
+              'test split. This table contains both. A screenshot of the full table is not '
+              'independent validation, and viewing the source label is different from the AI '
+              'predicting it.\n'
+              '\n'
+              'If you replace the source database, restart the app and verify the model, saved '
+              'analyses, and record counts together. Keep identifiers and units consistent when '
+              'moving files between computers.')],
+ 'results_intro': [('What do these results tell me? — Choose a tab',
+                    'This page helps you assess errors as well as successes. **Model Performance** '
+                    'shows metrics, a confusion matrix, threshold comparisons, and global feature '
+                    'importance. **Validation & Limitations** shows the provisional 60% rule, '
+                    'examples of correct and incorrect classifications, and limits of the '
+                    'prototype.\n'
+                    '\n'
+                    'The current code uses a 90/10 stratified split: 90% of examples fit the model '
+                    'and 10% are excluded from fitting. Stratification keeps failure-class '
+                    'proportions similar across the split. The split is reproducible using the '
+                    'configured random seed.\n'
+                    '\n'
+                    'Values here are computed for the current model and data. They are not '
+                    "automatically the paper's reported numbers or earlier project results. "
+                    'Thresholds, weighting, split settings, and package versions can affect '
+                    'results. Always state which threshold and evaluation sample accompany a '
+                    'result.\n'
+                    '\n'
+                    'Testing one-reading classification is different from validating a real-time '
+                    'maintenance policy. These results do not establish warning lead time, '
+                    'prevented breakdowns, repair costs, or real industrial reliability.')],
+ 'performance': [('Understand training, testing, and the current LightGBM model',
+                  'LightGBM builds an ensemble of decision trees to learn patterns relating '
+                  'operating inputs to the failure label. “Training” is fitting those patterns '
+                  'using examples with known answers. “Prediction” is applying the fitted model to '
+                  'input values.\n'
+                  '\n'
+                  'The app uses six input fields, encodes Type into numeric indicator columns, and '
+                  'trains on 90% of the records. The remaining 10% are excluded from model '
+                  'fitting. Class weighting gives minority failure examples greater weight during '
+                  'training; it does not turn synthetic examples into real factory measurements.\n'
+                  '\n'
+                  'The default performance summary and confusion matrix on this tab use a **50% '
+                  'threshold**. Other parts of the app use a provisional **60% alert threshold**. '
+                  'A metric at 50% is not directly interchangeable with one at 60%.\n'
+                  '\n'
+                  'An output percentage is a model score. It has not been demonstrated to be a '
+                  'calibrated chance of breakdown within a defined future period. No exact '
+                  'remaining life or forecast horizon is learned by this classifier.'),
+                 ('Accuracy, precision, recall, and F1 — With simple meanings and formulas',
+                  '**Accuracy = (correct failure predictions + correct normal predictions) ÷ all '
+                  'evaluated records.** It answers how often the classification is correct '
+                  'overall. With rare failures, a high accuracy can coexist with many missed '
+                  'failures.\n'
+                  '\n'
+                  '**Precision = correct warnings ÷ all warnings.** It answers: “When the model '
+                  'warns, how often does the record actually have a failure label?” Low precision '
+                  'means many warnings are false positives.\n'
+                  '\n'
+                  '**Recall = detected failure-labelled records ÷ all failure-labelled records.** '
+                  'It answers: “Of the recorded failures, how many did the model flag?” Low recall '
+                  'means many failures were missed.\n'
+                  '\n'
+                  '**F1 = 2 × precision × recall ÷ (precision + recall).** It combines those two '
+                  'measures, but does not express downtime saved, cost, or safety. Some metric '
+                  'functions display zero when a denominator is zero; other tables leave undefined '
+                  'percentages blank. Read counts too.\n'
+                  '\n'
+                  'For an illustrative example, detecting 8 of 10 failure records gives 80% '
+                  'recall. If those 8 correct warnings are among 20 total warnings, precision is '
+                  '40%. These figures are teaching examples, not current app results.'),
+                 ('Confusion matrix and threshold comparison — The false-alarm trade-off',
+                  'The confusion matrix separates four outcomes. **True positive:** warning and '
+                  'recorded failure. **False positive:** warning but recorded normal. **False '
+                  'negative:** no warning but recorded failure. **True negative:** no warning and '
+                  'recorded normal.\n'
+                  '\n'
+                  'A threshold converts a score into a warning. At 60%, a score of 65% warns and '
+                  '55% does not. A lower threshold generally flags more examples: it may detect '
+                  'more failure records, but also create more false warnings. A higher threshold '
+                  'generally flags fewer and may miss more failures. Compare the actual counts '
+                  'rather than assuming a particular threshold is best.\n'
+                  '\n'
+                  'The table compares fixed-model classifications on the same test split. Trying '
+                  'thresholds does not retrain LightGBM. If you pick a setting by inspecting this '
+                  'table, the test set has influenced selection; assess the final choice on an '
+                  'untouched evaluation set.\n'
+                  '\n'
+                  'These are same-record label comparisons. They do not determine whether a '
+                  'warning arrived early enough for a field engineer to act.'),
+                 ('Feature importance and limits — What does the model rely on?',
+                  'Global feature importance summarizes how much the fitted LightGBM model uses '
+                  "different input features across its trees. The chart's height represents "
+                  'built-in model importance, not physical units or a percentage probability of '
+                  'failure. Encoded product types may appear as separate indicator features.\n'
+                  '\n'
+                  'A high-importance feature can be useful to the model without being a proven '
+                  'physical cause. A low-importance feature is not necessarily irrelevant in every '
+                  'operating situation. Correlated inputs can also share or substitute for '
+                  'predictive information.\n'
+                  '\n'
+                  'This global chart differs from the individual contribution explanation on Check '
+                  'a Reading. The former summarizes the fitted model; the latter explains one '
+                  'particular prediction.\n'
+                  '\n'
+                  'Performance is based on synthetic data and a random split, not verified future '
+                  'readings from previously unseen industrial assets. Threshold exploration and '
+                  'past experimentation may influence apparent results. Use this prototype to '
+                  'demonstrate analysis and decision support, and describe what further validation '
+                  'would be needed before field use.')],
+ 'validation': [('Read the 60% alert evaluation — What each count means',
+                 'This tab evaluates the provisional **60% single-record alert rule** against '
+                 'failure labels for the records excluded from training. The sample is the test '
+                 'split, not the entire source dataset or the current simulation window.\n'
+                 '\n'
+                 'True positives are failure-labelled records that triggered an alert. False '
+                 'negatives are failure-labelled records the rule missed. False positives are '
+                 'normal-labelled records that triggered an alert. True negatives are '
+                 'normal-labelled records without an alert. The four counts should sum to the '
+                 'number of evaluated records.\n'
+                 '\n'
+                 'Failures Detected expresses true positives out of all failure-labelled examples. '
+                 'Recall gives the same detection proportion as a percentage. F1 combines '
+                 'precision and recall. These values are specific to the model, split, and '
+                 'threshold shown.\n'
+                 '\n'
+                 'A “failure record” is not necessarily a unique physical breakdown event. The '
+                 'dataset does not establish machine identities and event boundaries needed to '
+                 'count engineer visits, false-alarm episodes, or failures prevented.'),
+                ('Inspect a correct prediction, false warning, or missed failure',
+                 'Use **Select Validation Outcome** to choose True Positive, False Negative, False '
+                 'Positive, or True Negative. The table then shows matching test records, their '
+                 'inputs, recorded answer, score, alert decision, and classification result.\n'
+                 '\n'
+                 'For a false positive, explain: “The score crossed the alert threshold, but this '
+                 "record's label is normal.” For a false negative, explain: “The recorded label is "
+                 'failure, but the score did not cross the threshold.” A high score followed by a '
+                 'low score is not itself the definition of a false positive.\n'
+                 '\n'
+                 'The table may be empty for an outcome with no examples. That is not a software '
+                 'error. Do not invent a case to fill it.\n'
+                 '\n'
+                 "An engineer's suspected-false-alarm note in the simulation is not this table's "
+                 'verified dataset label. Human review records a judgment; evaluating that '
+                 'judgment requires appropriate inspection evidence and a defined outcome period.'),
+                ('What are the major limitations, and how do I explain them?',
+                 '**Synthetic source:** AI4I examples imitate aspects of industrial operation; '
+                 'performance does not establish reliability on real equipment.\n'
+                 '\n'
+                 '**No verified machine timeline:** there is no explicit per-machine timestamp '
+                 "sequence and sampling interval for this app's replay. Adjacent rows do not "
+                 'establish deterioration, recovery, or advance warning. Tool-use minutes are not '
+                 'sample timestamps.\n'
+                 '\n'
+                 '**Threshold selection:** comparing thresholds using test results is exploratory. '
+                 'Selecting a threshold using those results means that set is no longer untouched '
+                 'for selection purposes. A separate validation strategy and final holdout are '
+                 'needed for stronger claims.\n'
+                 '\n'
+                 '**Generated monitoring scenario:** the control room demonstrates an interface '
+                 'and workflow. Its scripted sequence has no verified real failures and cannot '
+                 'prove false-alarm reduction, prevented downtime, or maintenance effectiveness.\n'
+                 '\n'
+                 '**Human decision support:** a warning is a signal to review. The app does not '
+                 'diagnose a particular broken part, guarantee safety, or automatically maintain '
+                 'equipment. Pending warnings are session-based; review persistence depends on '
+                 'where the database is hosted.'),
+                ('What can I present confidently, and what remains future work?',
+                 'You can demonstrate entering readings, calculating an individual score, '
+                 'exploring stored examples, reporting test-split classification errors, viewing '
+                 'changing generated readings, and recording a human review decision.\n'
+                 '\n'
+                 'Keep three sources separate: the dataset supplies operating examples and labels; '
+                 'the fitted AI supplies scores; the application supplies visualization, alert '
+                 'logic, and review controls. If discussing the paper, identify its actual methods '
+                 'separately rather than attributing your extensions to it.\n'
+                 '\n'
+                 'A defensible statement is: “The prototype demonstrates how AI scores and '
+                 'warnings could support maintenance review. Its current evaluation measures '
+                 'record classification; further work is required to validate a real-time '
+                 'maintenance policy.”\n'
+                 '\n'
+                 'Useful future data would include persistent machine IDs, timestamps, known '
+                 'sample intervals, inspection outcomes, maintenance events, and defined failure '
+                 'times. With those, a study could evaluate warning lead time, event-level false '
+                 'alarms, missed failures, and costs. They cannot be established by simply '
+                 'smoothing the existing replay graph.')]}
+
+def show_page_guide(section):
+    for title, explanation in PAGE_GUIDES[section]:
+        with st.expander("Help: " + title, expanded=False):
+            st.markdown(explanation)
+
+
+def render_dashboard():
     banner_uri = get_banner_data_uri()
 
     if banner_uri:
@@ -737,6 +1441,7 @@ if page == "Dashboard":
     failure_rate = (
                            total_failures / total_records
                    ) * 100
+
 
     st.subheader("System Overview")
 
@@ -1001,14 +1706,9 @@ if page == "Dashboard":
         )
 
 
-# ==================================================
-# PAGE 2 — AI FAILURE PREDICTION
-# ==================================================
-
-elif page == "AI Failure Prediction":
-
+def render_prediction():
     page_header(
-        "AI Failure Prediction",
+        "Check a Reading",
         "Enter machine operating conditions to estimate failure probability and receive maintenance decision support.",
         "Prediction"
     )
@@ -1228,6 +1928,7 @@ elif page == "AI Failure Prediction":
             "It explains the AI prediction, not the physical cause of failure."
         )
 
+        prediction_explanation_ready = False
         try:
             # Calculate SHAP-style contributions using LightGBM.
             contributions = model.booster_.predict(
@@ -1320,40 +2021,7 @@ elif page == "AI Failure Prediction":
                 "the predicted risk relative to the model baseline)."
             )
 
-            with st.expander("How to Interpret This Explanation"):
-
-                st.write(
-                    "LightGBM starts with a baseline model score "
-                    "and adds the contribution of each input. "
-                    "Positive contributions increase predicted failure "
-                    "risk, while negative contributions decrease it."
-                )
-
-                st.write(
-                    "The contribution values are measured in "
-                    "**log-odds**, not percentages. "
-                    "They describe how the trained model behaves."
-                )
-
-                st.write(
-                    f"Baseline score: {baseline_score:.4f}"
-                )
-
-                st.write(
-                    f"Sum of contributions: "
-                    f"{readable_effects.sum():+.4f}"
-                )
-
-                st.write(
-                    f"Final raw model score: "
-                    f"{baseline_score + readable_effects.sum():.4f}"
-                )
-
-                st.caption(
-                    "These explanations do not prove causation. "
-                    "A high predicted failure probability does not "
-                    "guarantee that a machine will fail."
-                )
+            prediction_explanation_ready = True
 
         except (AttributeError, ValueError, TypeError, KeyError, IndexError) as exc:
             st.warning(
@@ -1482,18 +2150,46 @@ elif page == "AI Failure Prediction":
                 hide_index=True
             )
 
+        if prediction_explanation_ready:
+            with st.expander("How to Interpret This Explanation"):
 
-# ==================================================
-# PAGE 3 — RISK MONITOR
-# ==================================================
+                st.write(
+                    "LightGBM starts with a baseline model score "
+                    "and adds the contribution of each input. "
+                    "Positive contributions increase predicted failure "
+                    "risk, while negative contributions decrease it."
+                )
 
-elif page == "Risk Monitor":
+                st.write(
+                    "The contribution values are measured in "
+                    "**log-odds**, not percentages. "
+                    "They describe how the trained model behaves."
+                )
 
-    page_header(
-        "Machine Risk Monitor",
-        "Monitor machine records, compare predicted risk, and identify observations requiring maintenance attention.",
-        "Risk Monitoring"
-    )
+                st.write(
+                    f"Baseline score: {baseline_score:.4f}"
+                )
+
+                st.write(
+                    f"Sum of contributions: "
+                    f"{readable_effects.sum():+.4f}"
+                )
+
+                st.write(
+                    f"Final raw model score: "
+                    f"{baseline_score + readable_effects.sum():.4f}"
+                )
+
+                st.caption(
+                    "These explanations do not prove causation. "
+                    "A high predicted failure probability does not "
+                    "guarantee that a machine will fail."
+                )
+
+
+
+def render_risk_records():
+    st.subheader('Record Risk')
 
     st.divider()
 
@@ -1986,20 +2682,250 @@ elif page == "Risk Monitor":
     )
 
 
-# ==================================================
-# PAGE 4 — LIVE MONITORING
-# ==================================================
+def render_control_room():
+    import math
+    import time
+    import uuid
 
-elif page == "Live Monitoring":
     page_header(
-        "Simulated Factory Control Room",
-        "Automatic historical observation replay with LightGBM risk predictions and engineer review.",
-        "Factory Simulation"
+        "Machine Monitor",
+        "Watch the readings. Check the status. Record your decision.",
+        "Simulated Control Room"
     )
+    st.caption(
+        "Practice demo: these readings are generated by code, not live sensors or dataset rows. "
+        "Your AI4I-trained AI checks them. One reading represents one simulated second."
+    )
+
+    def demo_reading(step):
+        phase = step % 120
+        # Independent, deliberately scripted load profile; never relabel AI4I rows as telemetry.
+        load = 0.0
+        if 22 <= phase <= 23:
+            load = 1.0
+        elif 45 <= phase <= 55:
+            load = (phase - 44) / 12
+        elif 56 <= phase <= 78:
+            load = 1.0
+        elif 79 <= phase <= 89:
+            load = (90 - phase) / 12
+        air = 300 + .25 * math.sin(step / 13)
+        return {
+            "step": step,
+            "air": air,
+            "process": air + 10 - 3 * load + .15 * math.sin(step / 7),
+            "speed": 1500 - 300 * load + 12 * math.sin(step / 5),
+            "torque": 40 + 32 * load + .4 * math.sin(step / 4),
+            "wear": 110 + phase * .25,
+            "phase": "Brief load spike" if 22 <= phase <= 23 else (
+                "Load rising" if 45 <= phase <= 55 else (
+                    "Sustained high load" if 56 <= phase <= 78 else (
+                        "Load recovering" if 79 <= phase <= 89 else "Ordinary operation"))),
+        }
+
+    def demo_score(reading):
+        features = pd.DataFrame([{
+            "Air_temperature": reading["air"],
+            "Process_temperature": reading["process"],
+            "Rotational_speed": reading["speed"],
+            "Torque": reading["torque"],
+            "Tool_wear": reading["wear"],
+            "Type_H": 0, "Type_L": 0, "Type_M": 1,
+        }])[X_train.columns]
+        return float(model.predict_proba(features)[0, 1]) * 100
+
+    if "demo_room" not in st.session_state:
+        st.session_state.demo_room = {
+            "session_id": str(uuid.uuid4()), "step": -1, "running": False,
+            "last_tick": time.monotonic(), "history": [], "events": [],
+            "streak": 0, "warning_active": False, "advance": 1,
+        }
+    room = st.session_state.demo_room
+    start_col, pause_col, next_col, speed_col = st.columns([1, 1, 1, 2])
+    if start_col.button("▶ Start", key="demo_start", type="primary", use_container_width=True):
+        room["running"] = True
+        room["last_tick"] = time.monotonic()
+    if pause_col.button("⏸ Pause", key="demo_pause", use_container_width=True):
+        room["running"] = False
+    if next_col.button("Next reading", key="demo_next", disabled=room["running"], use_container_width=True):
+        room["advance"] += 1
+    playback = speed_col.selectbox(
+        "Playback", ["1× speed", "2× speed", "5× speed"], key="demo_speed"
+    )
+    tick_interval = {"1× speed": 1.0, "2× speed": .5, "5× speed": .2}[playback]
+
+    @st.fragment(run_every="0.2s" if room["running"] else None)
+    def demo_monitor():
+        now = time.monotonic()
+        count = room["advance"]
+        room["advance"] = 0
+        if room["running"]:
+            elapsed_ticks = min(10, int((now - room["last_tick"]) / tick_interval))
+            count += elapsed_ticks
+            if elapsed_ticks:
+                room["last_tick"] = now
+        for _ in range(count):
+            room["step"] += 1
+            reading = demo_reading(room["step"])
+            reading["score"] = demo_score(reading)
+            room["streak"] = room["streak"] + 1 if reading["score"] >= 60 else 0
+            reading["sustained"] = room["streak"] >= 3
+            recent = room["history"][-4:] + [reading]
+            reading["average"] = sum(r["score"] for r in recent) / len(recent)
+            if reading["sustained"] and not room["warning_active"]:
+                room["events"].append({
+                    "warning_id": str(uuid.uuid4()), "step": reading["step"],
+                    "score": reading["score"], "status": "Pending", "decision": "", "note": "",
+                })
+            room["warning_active"] = reading["sustained"]
+            room["history"].append(reading)
+            room["history"] = room["history"][-100:]
+        latest = room["history"][-1]
+        pending = [e for e in room["events"] if e["status"] == "Pending"]
+        st.caption(
+            f"Demo Machine A · {'RUNNING' if room['running'] else 'PAUSED'} · "
+            f"Simulated second {room['step']} · Product type M"
+        )
+        history = pd.DataFrame(room["history"])
+        top_left, top_right = st.columns(2)
+        for column, label, field, unit, color in [
+            (top_left, "Process temperature", "process", "°C", "#ed8a53"),
+            (top_right, "Rotational speed", "speed", "rpm", "#45bce5"),
+        ]:
+            with column, st.container(border=True):
+                values = history[field] - 273.15 if field == "process" else history[field]
+                current_value = latest[field] - 273.15 if field == "process" else latest[field]
+                st.markdown(f"**{label} · {current_value:.1f} {unit}**")
+                chart = go.Figure(go.Scatter(
+                    x=history["step"], y=values, mode="lines", fill="tozeroy",
+                    line=dict(color=color, width=2.5), name=label))
+                chart.update_layout(
+                    template="plotly_dark", paper_bgcolor="#142b3d", plot_bgcolor="#142b3d",
+                    height=185, margin=dict(l=10,r=10,t=5,b=15),
+                    xaxis_title="Simulated seconds", yaxis_title=unit,
+                    xaxis=dict(range=[max(0, room["step"] - 59), max(59, room["step"])]),
+                    showlegend=False)
+                if field == "process":
+                    chart.update_yaxes(range=[float(values.min()) - 1, float(values.max()) + 1])
+                st.plotly_chart(chart, width="stretch", key=f"simple_{field}_chart", config={"displayModeBar": False})
+        bottom_left, bottom_right = st.columns(2)
+        with bottom_left, st.container(border=True):
+            st.markdown("**AI failure score**")
+            gauge = go.Figure(go.Indicator(
+                mode="gauge+number", value=latest["score"],
+                number={"suffix": "%", "font": {"size": 40}},
+                gauge={"axis": {"range": [0, 100], "tickvals": [0, 60, 100]},
+                       "bar": {"color": "#45bce5"}, "bgcolor": "#233f54",
+                       "threshold": {"value": 60, "line": {"color": "#ffc857", "width": 3}}}))
+            gauge.update_layout(template="plotly_dark", paper_bgcolor="#142b3d",
+                height=195, margin=dict(l=30,r=30,t=20,b=5))
+            st.plotly_chart(gauge, width="stretch", key="simple_score_gauge", config={"displayModeBar": False})
+            st.caption("The AI's score for these readings—not percentage damage. Three scores in a row at 60% or above trigger a warning.")
+        with bottom_right, st.container(border=True):
+            st.markdown("**Machine status & action**")
+            if pending:
+                st.error(f"🔴 INSPECTION REQUESTED · {len(pending)} pending warning(s)")
+                st.caption("A warning was triggered earlier. It still needs review, even if the score has fallen.")
+            elif latest["sustained"]:
+                st.warning("🟠 KEEP WATCHING · Warning reviewed; readings still trigger the rule.")
+            elif latest["score"] >= 60:
+                st.warning(f"🟠 WATCH · High score for {room['streak']} of 3 readings")
+            else:
+                st.success("🟢 MONITORING · No new warning")
+                st.caption("This means no alert rule triggered; it does not guarantee the machine is safe.")
+            st.markdown("**Your decision**")
+            if pending:
+                selected_warning = st.selectbox("Pending warning", [e["warning_id"] for e in pending],
+                    format_func=lambda wid: next(f"Demo Machine A · second {e['step']} · score {e['score']:.1f}%" for e in pending if e['warning_id'] == wid), key="demo_warning")
+                with st.form("demo_review_form"):
+                    action = st.selectbox("Decision", ["Inspect machine", "Continue monitoring", "Schedule maintenance", "False alarm suspected"], key="demo_action")
+                    note = st.text_input("Reason / inspection note", key="demo_note")
+                    submitted = st.form_submit_button("Acknowledge and record decision", disabled=room["running"])
+                st.caption("Pause playback to record a review. 'False alarm suspected' is a human note, not verified ground truth.")
+                if submitted:
+                    if not note.strip():
+                        st.error("Enter a reason before recording your decision.")
+                    else:
+                        event = next(e for e in pending if e["warning_id"] == selected_warning)
+                        try:
+                            with sqlite3.connect(DATABASE_PATH) as conn:
+                                conn.execute("""CREATE TABLE IF NOT EXISTS simulated_machine_reviews (
+                                    warning_id TEXT PRIMARY KEY, session_id TEXT, reviewed_at_utc TEXT,
+                                    simulated_second INTEGER, trigger_score REAL, decision TEXT, note TEXT)""")
+                                conn.execute("INSERT INTO simulated_machine_reviews VALUES (?, ?, ?, ?, ?, ?, ?)", (
+                                    event["warning_id"], room["session_id"], datetime.now(timezone.utc).isoformat(),
+                                    event["step"], event["score"], action, note.strip()))
+                            event.update(status="Reviewed", decision=action, note=note.strip())
+                            st.rerun(scope="app")
+                        except sqlite3.Error as exc:
+                            st.error(f"Could not save the review; warning remains pending: {exc}")
+            else:
+                st.write("If a warning appears, pause the demo and record whether to inspect the machine or keep watching.")
+        with st.expander("Extra readings and AI score history"):
+            st.caption(
+                f"Air temperature: {latest['air'] - 273.15:.1f} °C · "
+                f"Torque: {latest['torque']:.1f} Nm · Tool wear: {latest['wear']:.1f} min. "
+                "Temperatures are displayed in °C and supplied to the model in K."
+            )
+            chart = go.Figure()
+            chart.add_trace(go.Scatter(x=history["step"], y=history["score"], name="Individual score", line=dict(color="#26a269", width=1.5)))
+            chart.add_trace(go.Scatter(x=history["step"], y=history["average"], name="5-reading average", line=dict(color="#2563eb", width=2.5)))
+            chart.add_hline(y=60, line_dash="dash", line_color="#d99b18", annotation_text="60% threshold")
+            for event in room["events"]:
+                if event["step"] >= max(0, room["step"] - 59):
+                    chart.add_vline(x=event["step"], line_color="#e88c35", opacity=.5)
+            chart.update_layout(height=260, margin=dict(l=15,r=15,t=25,b=30),
+                xaxis_title="Simulated time (seconds)", yaxis_title="Model failure score (%)",
+                yaxis=dict(range=[0,100]), legend=dict(orientation="h", y=1.18),
+                xaxis=dict(range=[max(0, room["step"] - 59), max(59, room["step"])]))
+            st.plotly_chart(chart, width="stretch", key="demo_score_chart")
+            st.caption("Orange vertical lines mark warning triggers, not actual failures. Readings follow a repeating teaching scenario.")
+        with st.expander("Warning history and saved reviews"):
+            if room["events"]:
+                st.dataframe(pd.DataFrame(room["events"])[["step", "score", "status", "decision", "note"]], hide_index=True)
+            else:
+                st.write("No warnings triggered in this session.")
+            with sqlite3.connect(DATABASE_PATH) as conn:
+                exists = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='simulated_machine_reviews'").fetchone()
+                if exists:
+                    st.dataframe(pd.read_sql_query("SELECT simulated_second, trigger_score, decision, note, reviewed_at_utc FROM simulated_machine_reviews ORDER BY reviewed_at_utc DESC LIMIT 50", conn), hide_index=True)
+            st.caption("Pending warnings belong to this browser session. Submitted reviews are stored in SQLite; Streamlit Cloud local storage may reset on redeployment.")
+
+    demo_monitor()
+
+    with st.expander("How this demonstration works"):
+        st.write(
+            "Product type is fixed at M. Every 120 simulated seconds, a scripted cycle "
+            "shows ordinary operation, a brief load spike, sustained high load, and recovery. "
+            "This is a teaching scenario, not a validated physical machine model. "
+            "Playback speed changes the animation speed, not the assumed sampling interval."
+        )
+        st.write(
+            "The blue average uses up to five readings. The warning rule uses three "
+            "consecutive individual scores at or above 60%. A brief spike can be suppressed; "
+            "this rule can also delay or miss important warnings. No actual failure events "
+            "or maintenance benefits are established by this simulation."
+        )
+        st.write(
+            "Warnings remain pending until reviewed. Review decisions are saved separately "
+            "from the AI4I data. Acknowledging a warning records a decision; it does not "
+            "repair the simulated machine or change the model."
+        )
+
+
+
+def render_historical_replay():
+    st.subheader('Historical Prediction Replay')
     st.info(
-        "SIMULATION ONLY — These are historical machine observations, not live factory "
-        "sensors or verified time-series measurements of one machine. Each replay step "
-        "represents a different observation, and the time axis is simulation step number."
+        "HOW TO READ THIS PAGE\n\n"
+        "• Each step displays one operating record from the synthetic AI4I dataset.\n\n"
+        "• The cards show that record's readings and the model's failure score.\n\n"
+        "• Product ID identifies a product, not a machine. "
+        "L, M and H are product quality categories.\n\n"
+        "• Records are replayed in dataset order. They are not confirmed "
+        "readings of one machine over time, and no actual sampling interval is provided.\n\n"
+        "• Playback speed controls how quickly records appear on screen; "
+        "it does not represent the original measurement interval."
     )
 
     # Prefer the existing historical monitoring records; fall back to the AI4I table
@@ -2202,11 +3128,16 @@ elif page == "Live Monitoring":
             )
             st.progress((position + 1) / len(replay_df))
 
-            st.subheader("Current Machine Observation")
+            st.subheader("Current Operating Record")
+            st.caption(
+                "These values belong to the record currently displayed. "
+                "The failure score is the model's estimate for these operating "
+                "conditions—not the percentage of machine damage or time until failure."
+            )
             m1, m2, m3, m4 = st.columns(4)
             m1.metric("Product ID", str(current.get("product_id", current.get("id", "—"))))
             m2.metric("Product Type", str(current["product_type"]))
-            m3.metric("Failure Probability", f"{current['failure_probability']:.2f}%")
+            m3.metric("Model Failure Score", f"{current['failure_probability']:.2f}%")
             m4.metric("Risk Level", str(current["risk_level"]))
 
             s1, s2, s3 = st.columns(3)
@@ -2249,7 +3180,7 @@ elif page == "Live Monitoring":
 
             if current["sustained_alert"]:
                 st.error(
-                    "CONFIRMED SUSTAINED WARNING — "
+                    "EXPERIMENTAL THREE-RECORD WARNING — "
                     "Three consecutive observations have exceeded "
                     "the 60% failure probability threshold."
                 )
@@ -2443,7 +3374,24 @@ elif page == "Live Monitoring":
                 legend=dict(orientation="h", y=-0.25),
                 margin=dict(l=20, r=20, t=60, b=80)
             )
-            st.subheader("Machine Failure Probability Monitoring")
+            st.subheader("Failure Scores Across Operating Records")
+            st.markdown(
+                "**How to read this graph:**\n\n"
+                "- **Horizontal axis:** operating record number, not elapsed time.\n"
+                "- **Vertical axis:** model failure score, from 0% to 100%.\n"
+                "- **Green line:** the model's score for each record.\n"
+                "- **Blue line:** the average of the latest five record scores "
+                "(fewer at the beginning).\n"
+                "- **Red dots:** records labelled as failure in the dataset; "
+                "their height follows the model score.\n"
+                "- **Dashed orange line:** the 60% single-record warning threshold.\n"
+                "- **Orange shading:** records where that warning triggers."
+            )
+            st.caption(
+                "The blue line smooths neighbouring record scores. "
+                "It does not establish deterioration of one machine over time "
+                "or prove that failures were predicted in advance."
+            )
 
             st.plotly_chart(
                 fig,
@@ -2460,173 +3408,83 @@ elif page == "Live Monitoring":
             # INTERACTIVE ALERT THRESHOLD EXPERIMENT
             # ------------------------------------------
 
-            st.subheader("Interactive Alert Threshold Experiment")
+            st.subheader("Warning Evaluation — Unseen Test Records")
+            st.caption(
+                "The graph above replays all records. The evaluation below uses only "
+                "the 10% test split that was excluded from model training. "
+                "These totals cover the whole test set, regardless of playback position."
+            )
 
+            # Match test membership using source record IDs, not product type or playback order.
+            test_record_ids = df.loc[X_test.index, "UDI"]
+            test_records = replay_df.loc[replay_df["id"].isin(test_record_ids)].copy()
+            if len(test_records) != len(X_test):
+                st.error("Test record matching failed. Evaluation has been stopped.")
+                st.stop()
+            test_actual = test_records["actual_failure"].eq(1)
+            st.write(
+                f"**Evaluation sample:** {len(test_records):,} test records, including "
+                f"{int(test_actual.sum()):,} failure-labelled records."
+            )
+
+            def test_warning_results(threshold_percent):
+                warnings = test_records["failure_probability"].ge(threshold_percent)
+                tp = int((warnings & test_actual).sum())
+                fp = int((warnings & ~test_actual).sum())
+                fn = int((~warnings & test_actual).sum())
+                tn = int((~warnings & ~test_actual).sum())
+                precision = tp / (tp + fp) if tp + fp else None
+                recall = tp / (tp + fn) if tp + fn else None
+                return tp, fp, fn, tn, precision, recall
+
+            st.markdown(f"#### Current single-record rule: {ALERT_THRESHOLD:.0%}")
+            tp, fp, fn, tn, precision, recall = test_warning_results(ALERT_THRESHOLD * 100)
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Correct warnings", tp)
+            c2.metric("False warnings", fp)
+            c3.metric("Missed failure records", fn)
+            c4.metric("Correct normal records", tn)
+            st.info(
+                f"Of {int(test_actual.sum()):,} test records labelled as failure, "
+                f"the model warned on {tp:,} and missed {fn:,}. "
+                f"It also warned on {fp:,} normal records. "
+                "These are record classifications, not counts of machines, "
+                "engineer visits, or failures prevented."
+            )
+
+            st.markdown("#### Explore another warning threshold")
             experiment_threshold = st.slider(
                 "Experimental alert threshold (%)",
-                min_value=20,
-                max_value=90,
-                value=60,
-                step=5,
+                min_value=20, max_value=90, value=60, step=5,
                 key="experimental_alert_threshold",
-                help="Explore different thresholds without changing the operational 60% rule."
+                help="Changes the comparison below; the graph and replay warning rule stay at 60%."
             )
-
-            st.caption(
-                "This slider changes only the experimental comparison. "
-                "The original 60% maintenance alert remains unchanged."
-            )
-
-
-            # ------------------------------------------
-            # EXPERIMENTAL THRESHOLD EVALUATION
-            # ------------------------------------------
-
-            experiment_predictions = (
-                replay_df["failure_probability"] >= experiment_threshold
-            )
-
-            experiment_actual = replay_df["actual_failure"] == 1
-
-            exp_tp = int(
-                (experiment_predictions & experiment_actual).sum()
-            )
-
-            exp_fp = int(
-                (experiment_predictions & ~experiment_actual).sum()
-            )
-
-            exp_fn = int(
-                (~experiment_predictions & experiment_actual).sum()
-            )
-
-            exp_tn = int(
-                (~experiment_predictions & ~experiment_actual).sum()
-            )
-
-            exp_precision = (
-                exp_tp / (exp_tp + exp_fp)
-                if (exp_tp + exp_fp) > 0 else 0
-            )
-
-            exp_recall = (
-                exp_tp / (exp_tp + exp_fn)
-                if (exp_tp + exp_fn) > 0 else 0
-            )
-
-            st.write(
-                f"#### Results at {experiment_threshold}% Threshold"
-            )
-
-            e1, e2, e3, e4 = st.columns(4)
-
-            e1.metric("Detected Failures", exp_tp)
-            e2.metric("Missed Failures", exp_fn)
-            e3.metric("False Alarms", exp_fp)
-            e4.metric("Correct Normal", exp_tn)
-
-            e5, e6 = st.columns(2)
-
-            e5.metric("Precision", f"{exp_precision:.2%}")
-            e6.metric("Recall", f"{exp_recall:.2%}")
-
-            st.caption(
-                "Exploratory results from all 10,000 AI4I records, "
-                "including training observations. These are not "
-                "independent test-set performance estimates."
-            )
-
-
-
-            st.subheader("Maintenance Alert Rule Comparison")
-
-            actual_failures = replay_df["actual_failure"].eq(1)
-
-            def evaluate_alert_rule(alert_column):
-                predicted_alerts = replay_df[alert_column].eq("YES")
-
-                tp = int((predicted_alerts & actual_failures).sum())
-                fp = int((predicted_alerts & ~actual_failures).sum())
-                fn = int((~predicted_alerts & actual_failures).sum())
-                tn = int((~predicted_alerts & ~actual_failures).sum())
-
-                precision = tp / (tp + fp) if (tp + fp) else 0
-                recall = tp / (tp + fn) if (tp + fn) else 0
-
+            def result_column(threshold_percent):
+                a, b, c, d, p, r = test_warning_results(threshold_percent)
                 return {
-                    "Detected Failures": tp,
-                    "Missed Failures": fn,
-                    "False Alarms": fp,
-                    "Correct Normal": tn,
-                    "Precision (%)": round(precision * 100, 2),
-                    "Recall (%)": round(recall * 100, 2)
+                    "Correct warnings": a,
+                    "False warnings": b,
+                    "Missed failure records": c,
+                    "Correct normal records": d,
+                    "Precision (%)": round(p * 100, 2) if p is not None else None,
+                    "Recall (%)": round(r * 100, 2) if r is not None else None,
                 }
-
-            original_results = evaluate_alert_rule(
-                "maintenance_alert"
-            )
-
-            sustained_results = evaluate_alert_rule(
-                "sustained_maintenance_alert"
-            )
-
-            comparison_df = pd.DataFrame(
-                {
-                    "Original Rule (60%)": original_results,
-                    "Sustained Rule (3 Observations)": sustained_results
-                }
-            )
-
-            st.dataframe(
-                comparison_df,
-                width="stretch"
-            )
-
+            st.dataframe(pd.DataFrame({
+                f"Current rule ({ALERT_THRESHOLD:.0%})": result_column(ALERT_THRESHOLD * 100),
+                f"Trial rule ({experiment_threshold}%)": result_column(experiment_threshold),
+            }), width="stretch")
             st.caption(
-                "Exploratory comparison using the complete AI4I dataset. "
-                "This includes training observations and is not an "
-                "independent performance evaluation. Consecutive rows "
-                "are not verified time-series measurements of one machine."
+                "Precision: among warned records, how many have a failure label? "
+                "Recall: among failure-labelled records, how many triggered a warning? "
+                "An undefined percentage is left blank."
+            )
+            st.warning(
+                "Trying thresholds here is exploratory. If you choose a threshold using "
+                "these results, this test set has influenced that choice. Confirm the chosen "
+                "rule on a separate untouched evaluation set before claiming final performance. "
+                "This dataset does not establish how long before a failure an alert occurs."
             )
 
-            st.subheader("AI Alert Outcome Summary")
-
-            outcome_counts = replay_df["prediction_outcome"].value_counts()
-
-            tp = int(outcome_counts.get("True Positive", 0))
-            fn = int(outcome_counts.get("False Negative", 0))
-            fp = int(outcome_counts.get("False Positive", 0))
-            tn = int(outcome_counts.get("True Negative", 0))
-
-            col1, col2, col3, col4 = st.columns(4)
-
-            col1.metric("Detected Failures", tp)
-            col2.metric("Missed Failures", fn)
-            col3.metric("False Alarms", fp)
-            col4.metric("Correct Normal", tn)
-
-            st.caption(
-                "Exploratory results across all 10,000 historical observations. "
-                "These include training records and must not be interpreted "
-                "as independent test-set performance."
-            )
-
-            st.markdown("#### What Do These Results Mean?")
-
-            st.info(
-                f"At the {ALERT_THRESHOLD:.0%} alert threshold, "
-                f"the AI correctly flagged {tp:,} recorded failures "
-                f"and missed {fn:,}. "
-                f"It also generated {fp:,} false alarms. "
-                "A maintenance engineer should review alerts and "
-                "machine operating conditions before deciding what action to take."
-            )
-
-            st.caption(
-                "These counts describe the complete historical dataset, "
-                "including training observations. They do not measure "
-                "independent test-set performance."
-            )
 
             chart_history.index = range(position + 2 - len(chart_history), position + 2)
             chart_history.index.name = "Replay Step"
@@ -2718,21 +3576,29 @@ elif page == "Live Monitoring":
                 "are saved in the local SQLite engineer_decisions table."
             )
 
+            with st.expander("Why the three-record rule is only a demonstration"):
+                st.write(
+                    "The three-record rule checks neighbouring rows in dataset order. "
+                    "Those rows are not verified successive readings of one machine. "
+                    "The five-record moving average has the same limitation. "
+                    "Neither proves that temporal monitoring reduces false alarms."
+                )
+                st.write(
+                    f"Across all {len(replay_df):,} replay records, including training records, "
+                    f"the single-record rule flags {int(replay_df['maintenance_alert'].eq('YES').sum()):,} "
+                    f"records and the three-record rule flags "
+                    f"{int(replay_df['sustained_alert'].sum()):,}. "
+                    "Fewer flagged records alone does not establish a better rule: "
+                    "a rule can also suppress warnings on failure-labelled records."
+                )
+
+
 
         factory_replay_panel()
 
 
-# ==================================================
-# PAGE 5 — RISK FACTOR ANALYSIS
-# ==================================================
-
-elif page == "Risk Factor Analysis":
-
-    page_header(
-        "Risk Factor Analysis",
-        "Explore historical operating conditions associated with higher machine failure rates in the AI4I dataset.",
-        "Historical Analysis"
-    )
+def render_risk_factors():
+    st.subheader('Risk Factors')
 
     st.info(
         """
@@ -2749,6 +3615,14 @@ elif page == "Risk Factor Analysis":
     # ----------------------------------------------
     # LOAD SAVED ANALYSIS RESULTS
     # ----------------------------------------------
+
+    required_files = ["tool_wear_risk_analysis.csv", "torque_risk_analysis.csv",
+                      "speed_risk_analysis.csv", "product_type_risk_analysis.csv"]
+    missing_files = [name for name in required_files if not (APP_DIR / name).is_file()]
+    if missing_files:
+        st.warning("To show saved risk-factor charts, keep these existing project files beside app.py: "
+                   + ", ".join(missing_files))
+        return
 
     tool_wear_risk = pd.read_csv(
         APP_DIR / "tool_wear_risk_analysis.csv"
@@ -3030,14 +3904,8 @@ elif page == "Risk Factor Analysis":
     )
 
 
-# ==================================================
-# PAGE 6 — VALIDATION & LIMITATIONS
-# ==================================================
-
-elif page == "Validation & Limitations":
-    page_header("Validation & Limitations",
-                "Held-out test performance of the current LightGBM model and provisional 60% alert rule.",
-                "Model Validation")
+def render_validation():
+    st.subheader('Validation & Limitations')
     st.info("The 1,000-record test set was not used to fit the model. "
             "However, comparing thresholds on this same test set is exploratory; "
             "a separate validation set is required for unbiased threshold selection.")
@@ -3083,14 +3951,8 @@ elif page == "Validation & Limitations":
             "A qualified engineer should review alerts before acting.")
 
 
-# ==================================================
-# PAGE 7 — MODEL PERFORMANCE
-# ==================================================
-
-elif page == "Model Performance":
-    page_header("Model Performance",
-                "Metrics computed from the currently deployed LightGBM model.",
-                "AI Evaluation")
+def render_performance():
+    st.subheader('Model Performance')
     st.subheader("Deployed Prediction Model: LightGBM")
     st.info("The application uses a class-weighted LightGBM classifier. "
             "The metrics below are calculated from the current 90/10 split, "
@@ -3126,17 +3988,8 @@ elif page == "Model Performance":
                "establish causation.")
 
 
-# ==================================================
-# PAGE 8 — MACHINE DATA
-# ==================================================
-
-elif page == "Machine Data":
-
-    page_header(
-        "Machine Data",
-        "Explore machine operating records retrieved from the SQLite database.",
-        "Database"
-    )
+def render_dataset():
+    st.subheader('View Dataset')
 
     st.metric(
         "Database Records",
@@ -3174,3 +4027,45 @@ elif page == "Machine Data":
         width="stretch",
         hide_index=True
     )
+
+
+if page == "Dashboard":
+    render_dashboard()
+    show_page_guide('dashboard')
+elif page == "Check a Reading":
+    render_prediction()
+    show_page_guide('prediction')
+elif page == "Simulated Control Room":
+    render_control_room()
+    show_page_guide('control_room')
+elif page == "Historical Analysis":
+    page_header("Historical Analysis",
+                "Explore recorded examples, model scores, and operating conditions.",
+                "AI4I Dataset")
+    replay_tab, risk_tab, factors_tab, data_tab = st.tabs(
+        ["Prediction Replay", "Record Risk", "Risk Factors", "View Dataset"])
+    with replay_tab:
+        render_historical_replay()
+        show_page_guide('historical_replay')
+    with risk_tab:
+        render_risk_records()
+        show_page_guide('risk_records')
+    with factors_tab:
+        render_risk_factors()
+        show_page_guide('risk_factors')
+    with data_tab:
+        render_dataset()
+        show_page_guide('dataset')
+    show_page_guide('historical_intro')
+elif page == "Model Results & Limitations":
+    page_header("Model Results & Limitations",
+                "Review prediction performance, example outcomes, and prototype limits.",
+                "Model Evaluation")
+    results_tab, limits_tab = st.tabs(["Model Performance", "Validation & Limitations"])
+    with results_tab:
+        render_performance()
+        show_page_guide('performance')
+    with limits_tab:
+        render_validation()
+        show_page_guide('validation')
+    show_page_guide('results_intro')
