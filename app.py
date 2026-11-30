@@ -1,6 +1,4 @@
 import streamlit as st
-import json
-import streamlit.components.v1 as components
 import pandas as pd
 import sqlite3
 from pathlib import Path
@@ -27,27 +25,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-# Persistent Plotly component for live factory monitoring
-live_plotly_chart = components.declare_component(
-    "prem_dss_live_chart",
-    path=str(Path(__file__).resolve().parent / "live_chart")
-)
-
-# Prevent visual fading during automatic dashboard refresh
-st.markdown("""
-<style>
-[data-testid="stPlotlyChart"],
-[data-testid="stPlotlyChart"] * {
-    transition: none !important;
-}
-
-[data-stale="true"] {
-    opacity: 1 !important;
-    transition: none !important;
-}
-</style>
-""", unsafe_allow_html=True)
 
 # ==================================================
 # VISUAL DESIGN — PreM-DSS
@@ -2468,51 +2445,9 @@ elif page == "Live Monitoring":
             )
             st.subheader("Machine Failure Probability Monitoring")
 
-                        # Persistent chart rendering
-            # Convert numerical arrays into standard JSON lists
-
-            chart_data = fig.to_plotly_json()
-
-            def convert_chart_arrays(value):
-                if isinstance(value, dict):
-                    if "bdata" in value and "dtype" in value:
-                        import base64
-                        import numpy as np
-
-                        array = np.frombuffer(
-                            base64.b64decode(value["bdata"]),
-                            dtype=np.dtype(value["dtype"])
-                        )
-
-                        if "shape" in value:
-                            shape = tuple(
-                                int(s.strip())
-                                for s in str(value["shape"]).split(",")
-                            )
-                            array = array.reshape(shape)
-
-                        return array.tolist()
-
-                    return {
-                        k: convert_chart_arrays(v)
-                        for k, v in value.items()
-                    }
-
-                if isinstance(value, (list, tuple)):
-                    return [
-                        convert_chart_arrays(v)
-                        for v in value
-                    ]
-
-                if hasattr(value, "tolist"):
-                    return convert_chart_arrays(value.tolist())
-
-                return value
-
-            chart_data = convert_chart_arrays(chart_data)
-
-            live_plotly_chart(
-                figure=json.dumps(chart_data, default=str),
+            st.plotly_chart(
+                fig,
+                width="stretch",
                 key="factory_failure_probability_chart"
             )
 
