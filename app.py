@@ -782,8 +782,7 @@ PAGE_GUIDES = {'dashboard': [('Start here — What is PreM-DSS, and what problem
                  'training.\n'
                  '\n'
                  'This page does not watch a sequence or learn a new model from your single entry. '
-                 'Changing a value lets you examine how the existing model responds. Record the '
-                 'full input values when showing an example in your presentation.'),
+                 'Changing a value lets you examine how the existing model responds.'),
                 ('Understand all six inputs — Including K, °C, rpm, Nm, and minutes',
                  '**Product type:** choose L, M, or H. These are product quality variants, not '
                  'risk levels or different named machines.\n'
