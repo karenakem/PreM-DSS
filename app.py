@@ -766,7 +766,7 @@ PAGE_GUIDES = {'dashboard': [('Start here — What is PreM-DSS, and what problem
                 'application feature a feature of the research paper, or claim an exact '
                 'reproduction of the paper without comparing its preprocessing, model settings, '
                 'and evaluation procedure.')],
- 'prediction': [('What happens when I check a reading? — A plain-language walkthrough',
+ 'prediction': [('What happens when I check a reading?',
                  'This page checks **one set of operating conditions**. Enter the six inputs and '
                  'click **Analyze Machine**. The application sends these values to the trained '
                  'LightGBM model, receives a score, and displays an interpretation.\n'
