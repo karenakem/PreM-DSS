@@ -35,8 +35,8 @@ st.markdown(
     <style>
     /* ---------- App shell ---------- */
     .stApp {
-        background: #F6F8FC;
-        color: #17233C;
+    background: var(--background-color, #F6F8FC);
+    color: var(--text-color, #17233C);
     }
 
     [data-testid="stHeader"] {
@@ -1396,15 +1396,16 @@ def show_page_guide(section):
 def render_dashboard():
     banner_uri = get_banner_data_uri()
 
-    if banner_uri:
+       if banner_uri:
         hero_background = (
-            "linear-gradient(90deg, rgba(255,255,255,0.99) 0%, "
-            "rgba(255,255,255,0.96) 37%, rgba(255,255,255,0.54) 60%, "
-            "rgba(255,255,255,0.08) 100%), "
+            "linear-gradient(90deg, var(--background-color, white) 0%, "
+            "color-mix(in srgb, var(--background-color, white) 96%, transparent) 37%, "
+            "color-mix(in srgb, var(--background-color, white) 54%, transparent) 60%, "
+            "color-mix(in srgb, var(--background-color, white) 8%, transparent) 100%), "
             f"url('{banner_uri}')"
         )
     else:
-        hero_background = "linear-gradient(90deg, #FFFFFF 0%, #EAF2FC 100%)"
+        hero_background = "linear-gradient(90deg, var(--background-color, white) 0%, var(--secondary-background-color, #EAF2FC) 100%)"
 
     st.markdown(
         f"""
@@ -2799,14 +2800,14 @@ def render_control_room():
                     x=history["step"], y=values, mode="lines", fill="tozeroy",
                     line=dict(color=color, width=2.5), name=label))
                 chart.update_layout(
-                    template="plotly_dark", paper_bgcolor="#142b3d", plot_bgcolor="#142b3d",
+                    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
                     height=185, margin=dict(l=10,r=10,t=5,b=15),
                     xaxis_title="Simulated seconds", yaxis_title=unit,
                     xaxis=dict(range=[max(0, room["step"] - 59), max(59, room["step"])]),
                     showlegend=False)
                 if field == "process":
                     chart.update_yaxes(range=[float(values.min()) - 1, float(values.max()) + 1])
-                st.plotly_chart(chart, width="stretch", key=f"simple_{field}_chart", config={"displayModeBar": False})
+                st.plotly_chart(chart, theme="streamlit", width="stretch", key=f"simple_{field}_chart", config={"displayModeBar": False})
         bottom_left, bottom_right = st.columns(2)
         with bottom_left, st.container(border=True):
             st.markdown("**AI failure score**")
@@ -2814,11 +2815,11 @@ def render_control_room():
                 mode="gauge+number", value=latest["score"],
                 number={"suffix": "%", "font": {"size": 40}},
                 gauge={"axis": {"range": [0, 100], "tickvals": [0, 60, 100]},
-                       "bar": {"color": "#45bce5"}, "bgcolor": "#233f54",
+                       "bar": {"color": "#45bce5"}, "bgcolor": "rgba(128,128,128,0.18)",
                        "threshold": {"value": 60, "line": {"color": "#ffc857", "width": 3}}}))
-            gauge.update_layout(template="plotly_dark", paper_bgcolor="#142b3d",
+            gauge.update_layout(paper_bgcolor="rgba(0,0,0,0)",
                 height=195, margin=dict(l=30,r=30,t=20,b=5))
-            st.plotly_chart(gauge, width="stretch", key="simple_score_gauge", config={"displayModeBar": False})
+            st.plotly_chart(gauge, theme="streamlit", width="stretch", key="simple_score_gauge", config={"displayModeBar": False})
             st.caption("The AI's score for these readings—not percentage damage. Three scores in a row at 60% or above trigger a warning.")
         with bottom_right, st.container(border=True):
             st.markdown("**Machine status & action**")
