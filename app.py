@@ -844,10 +844,10 @@ PAGE_GUIDES = {'dashboard': [('Start here — What is PreM-DSS, and what problem
                  'operating combinations.')],
  'control_room': [('What is running? — One fictional machine and a practice dashboard',
                    '**Demo Machine A is fictional. No real motor, cutting tool, sensor, or '
-                   'production line is connected.** The code generates readings so you can '
+                   'production line is connected.** The code generates readings so one can '
                    'practice the monitoring workflow.\n'
                    '\n'
-                   'Your dataset is still used to train the LightGBM model. The new moving '
+                   'The dataset is still used to train the LightGBM model. The new moving '
                    'readings are generated separately, and the trained model checks them. In '
                    "everyday terms: the AI studied the dataset's examples, then checks the new "
                    'practice examples created by the simulator.\n'
