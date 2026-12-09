@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,6 +14,7 @@
             overflow: hidden;
             background: transparent;
             font-family: Arial, sans-serif;
+            color-scheme: light dark;
         }
 
         #live-chart {
@@ -33,6 +35,12 @@
     let initialized = false;
     let updating = false;
     let pendingFigure = null;
+    let lastFigure = null;
+    let currentTheme = {};
+
+    const systemTheme = window.matchMedia(
+        "(prefers-color-scheme: dark)"
+    );
 
     function sendMessage(type, payload = {}) {
         window.parent.postMessage(
@@ -51,7 +59,30 @@
         });
     }
 
+    function getThemeColors() {
+
+        const isDark = currentTheme.base
+            ? currentTheme.base === "dark"
+            : systemTheme.matches;
+
+        return {
+            text: currentTheme.textColor ||
+                (isDark ? "#FAFAFA" : "#31333F"),
+
+            grid: isDark
+                ? "rgba(255,255,255,0.15)"
+                : "rgba(0,0,0,0.12)",
+
+            background: currentTheme.backgroundColor ||
+                (isDark ? "#0E1117" : "#FFFFFF"),
+
+            axis: isDark ? "#808495" : "#B0B3BA"
+        };
+    }
+
     async function updateChart(figure) {
+
+        lastFigure = figure;
         pendingFigure = figure;
 
         if (updating) {
@@ -67,30 +98,107 @@
                 pendingFigure = null;
 
                 const data = current.data || [];
-                const layout = current.layout || {};
+
+                const layout = {
+                    ...(current.layout || {})
+                };
+
+                const colors = getThemeColors();
 
                 layout.autosize = true;
                 layout.height = 450;
+
+                layout.paper_bgcolor = "rgba(0,0,0,0)";
+                layout.plot_bgcolor = "rgba(0,0,0,0)";
+
+                layout.font = {
+                    ...layout.font,
+                    family: "Arial, sans-serif",
+                    color: colors.text
+                };
+
                 layout.margin = {
-    l: 75,
-    r: 30,
-    t: 25,
-    b: 100
-};
+                    l: 75,
+                    r: 30,
+                    t: 25,
+                    b: 100
+                };
 
-layout.xaxis = {
-    ...layout.xaxis,
-    automargin: true,
-    autorange: true,
-    tickformat: "d"
-};
+                layout.xaxis = {
+                    ...layout.xaxis,
+                    automargin: true,
+                    autorange: true,
+                    tickformat: "d",
+                    color: colors.text,
+                    gridcolor: colors.grid,
+                    linecolor: colors.axis,
+                    zerolinecolor: colors.grid,
+                    tickfont: {
+                        ...layout.xaxis?.tickfont,
+                        color: colors.text
+                    },
+                    title: {
+                        ...layout.xaxis?.title,
+                        font: {
+                            ...layout.xaxis?.title?.font,
+                            color: colors.text
+                        }
+                    }
+                };
 
-layout.yaxis = {
-    ...layout.yaxis,
-    automargin: true,
-    autorange: false,
-    range: [0, 100]
-};
+                layout.yaxis = {
+                    ...layout.yaxis,
+                    automargin: true,
+                    autorange: false,
+                    range: [0, 100],
+                    color: colors.text,
+                    gridcolor: colors.grid,
+                    linecolor: colors.axis,
+                    zerolinecolor: colors.grid,
+                    tickfont: {
+                        ...layout.yaxis?.tickfont,
+                        color: colors.text
+                    },
+                    title: {
+                        ...layout.yaxis?.title,
+                        font: {
+                            ...layout.yaxis?.title?.font,
+                            color: colors.text
+                        }
+                    }
+                };
+
+                layout.legend = {
+                    ...layout.legend,
+                    bgcolor: "rgba(0,0,0,0)",
+                    font: {
+                        ...layout.legend?.font,
+                        color: colors.text
+                    }
+                };
+
+                layout.hoverlabel = {
+                    ...layout.hoverlabel,
+                    bgcolor: colors.background,
+                    bordercolor: colors.axis,
+                    font: {
+                        ...layout.hoverlabel?.font,
+                        color: colors.text
+                    }
+                };
+
+                if (layout.annotations) {
+                    layout.annotations = layout.annotations.map(
+                        annotation => ({
+                            ...annotation,
+                            font: {
+                                ...annotation.font,
+                                color: colors.text
+                            }
+                        })
+                    );
+                }
+
                 layout.uirevision = "prem-dss-live-chart";
 
                 layout.transition = {
@@ -122,7 +230,6 @@ layout.yaxis = {
                         layout,
                         config
                     );
-
                 }
             }
 
@@ -146,6 +253,10 @@ layout.yaxis = {
             return;
         }
 
+        if (message.theme) {
+            currentTheme = message.theme;
+        }
+
         const args = message.args || {};
 
         if (args.figure) {
@@ -156,6 +267,16 @@ layout.yaxis = {
                     : args.figure;
 
             updateChart(figure);
+
+        } else if (lastFigure) {
+
+            updateChart(lastFigure);
+        }
+    });
+
+    systemTheme.addEventListener("change", function() {
+        if (lastFigure) {
+            updateChart(lastFigure);
         }
     });
 
