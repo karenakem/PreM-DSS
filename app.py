@@ -1393,11 +1393,12 @@ def show_page_guide(section):
             st.markdown(explanation)
 
 
+
 def render_dashboard():
     banner_uri = get_banner_data_uri()
 
-       if banner_uri:
-        hero_background = (
+    if banner_uri:
+         hero_background = (
             "linear-gradient(90deg, var(--background-color, white) 0%, "
             "color-mix(in srgb, var(--background-color, white) 96%, transparent) 37%, "
             "color-mix(in srgb, var(--background-color, white) 54%, transparent) 60%, "
@@ -1406,6 +1407,7 @@ def render_dashboard():
         )
     else:
         hero_background = "linear-gradient(90deg, var(--background-color, white) 0%, var(--secondary-background-color, #EAF2FC) 100%)"
+
 
     st.markdown(
         f"""
